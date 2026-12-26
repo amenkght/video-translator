@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>مترجم الفيديو</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0e1116;color:#e9eef5;font-family:system-ui,-apple-system,"Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif;line-height:1.65}
+.wrap{max-width:620px;margin:0 auto;padding:18px 16px 56px}
+h1{font-size:22px;margin:8px 0 4px}
+p.sub{margin:0 0 16px;color:#93a0b4;font-size:14px}
+.card{background:#161b23;border:1px solid #232a35;border-radius:16px;padding:16px;margin-bottom:14px}
+.pick{display:block;width:100%;text-align:center;padding:24px 12px;border:2px dashed #2f3a4a;border-radius:14px;color:#cfe0f5;font-size:17px;cursor:pointer;background:#12171f}
+.pick b{display:block;font-size:30px;margin-bottom:6px}
+.pick .small{display:block;font-size:13px;color:#8b9ab0;margin-top:6px;font-weight:400}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.btn{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:#2f7cf6;color:#fff;font-size:17px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;font-family:inherit}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:#1e2530;color:#dbe6f5;border:1px solid #2c3646;margin-top:10px}
+.bar{height:10px;background:#1e2530;border-radius:6px;overflow:hidden;margin:14px 0 8px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f7cf6,#4fc3f7);transition:width .3s}
+.stage{font-size:14px;color:#9fb0c6;min-height:22px}
+.err{color:#ff8a8a;font-size:14px;white-space:pre-wrap;margin-top:8px}
+video{width:100%;border-radius:12px;background:#000;margin-bottom:12px}
+.hint{font-size:12.5px;color:#7d8ba1;margin-top:10px}
+select{width:100%;padding:11px;border-radius:10px;background:#12171f;color:#e9eef5;border:1px solid #2c3646;font-size:15px;margin-top:8px;font-family:inherit}
+label.lbl{display:block;font-size:13px;color:#9fb0c6;margin-top:12px}
+#logbox{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#7f8ea6;background:#0d1219;border:1px solid #1d2531;border-radius:10px;padding:8px;max-height:110px;overflow:auto;white-space:pre-wrap;direction:ltr;text-align:left;margin-top:10px}
+.badge{display:inline-block;background:#1e2530;color:#9fb0c6;border-radius:8px;padding:2px 8px;font-size:12px;margin-inline-end:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>مترجم الفيديو</h1>
+<p class="sub">ارفع فيديو بأي لغة، ويطلع لك نفسه وعليه الترجمة العربي محروقة. كل حاجة بتحصل جوه تليفونك.</p>
+
+<div class="card" id="cardUpload">
+  <label class="pick" for="file" id="pickLabel"><b>⬆</b>اختار فيديو من الموبايل<span class="small">يفضّل فيديو قصير (أقل من ٣ دقايق)</span></label>
+  <input type="file" id="file" accept="video/*">
+  <label class="lbl">جودة الكلام</label>
+  <select id="model">
+    <option value="onnx-community/whisper-base" selected>أدق (تحميل ~٨٠ ميجا أول مرة)</option>
+    <option value="onnx-community/whisper-tiny">أسرع (تحميل ~٤٠ ميجا)</option>
+  </select>
+  <label class="lbl">لغة الكلام في الفيديو</label>
+  <select id="lang">
+    <option value="auto" selected>اكتشاف تلقائي</option>
+    <option value="en">إنجليزي</option>
+    <option value="zh">صيني</option>
+    <option value="fr">فرنسي</option>
+    <option value="es">إسباني</option>
+    <option value="de">ألماني</option>
+    <option value="tr">تركي</option>
+    <option value="hi">هندي</option>
+    <option value="ja">ياباني</option>
+    <option value="ko">كوري</option>
+    <option value="ru">روسي</option>
+    <option value="ur">أوردو</option>
+  </select>
+  <button class="btn" id="go" disabled style="margin-top:14px">ابدأ الترجمة</button>
+  <div class="hint">سيب الشاشة مفتوحة والشاحن في التليفون. الحرق بياخد وقت الفيديو نفسه.</div>
+</div>
+
+<div class="card" id="cardWork" style="display:none">
+  <div class="stage" id="stage">بنجهز…</div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="hint" id="pct">0%</div>
+  <div class="err" id="err"></div>
+  <div id="logbox"></div>
+  <button class="btn ghost" id="playBtn" style="display:none">دوس هنا عشان نبدأ التسجيل</button>
+</div>
+
+<div class="card" id="cardDone" style="display:none">
+  <div class="stage" id="doneMsg">خلص ✔</div>
+  <video id="vid" controls playsinline></video>
+  <a class="btn" id="dl" href="#" download>تحميل الفيديو</a>
+  <button class="btn ghost" id="again">فيديو تاني</button>
+  <div class="hint" id="fmt"></div>
+</div>
+
+<div class="hint" style="text-align:center">ارفع فيديو انت عملته أو معاك حق استخدامه.</div>
+</div>
+
+<video id="srcVideo" playsinline style="position:fixed;left:-4px;top:-4px;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const logBox = $('logbox');
+function log(m){ const d=document.createElement('div'); d.textContent=m; logBox.appendChild(d); logBox.scrollTop=logBox.scrollHeight; }
+function stage(m){ $('stage').textContent = m; }
+function prog(p){ $('fill').style.width = Math.max(0,Math.min(100,p))+'%'; $('pct').textContent = Math.round(p)+'%'; }
+function fail(m){ $('err').textContent = m; stage('وقفت'); }
+window.addEventListener('error', e => log('ERR '+e.message));
+window.addEventListener('unhandledrejection', e => log('REJ '+(e.reason&&e.reason.message||e.reason)));
+
+let file = null, busy = false;
+$('file').onchange = (e) => {
+  file = e.target.files[0] || null;
+  if (file){
+    $('go').disabled = false;
+    $('pickLabel').innerHTML = '<b>🎬</b>'+file.name+'<span class="small">'+(file.size/1048576).toFixed(1)+' ميجا</span>';
+  }
+};
+
+let TRANSFORMERS = null;
+async function loadTransformers(){
+  if (TRANSFORMERS) return TRANSFORMERS;
+  stage('بنحمّل محرك التفريغ (أول مرة بس)…');
+  const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/transformers.min.js');
+  mod.env.allowLocalModels = false;
+  mod.env.useBrowserCache = true;
+  TRANSFORMERS = mod;
+  log('transformers.js ready');
+  return mod;
+}
+
+async function getAudio(blob){
+  stage('بنفصل الصوت من الفيديو…');
+  const ab = await blob.arrayBuffer();
+  const ac = new (window.AudioContext||window.webkitAudioContext)();
+  const buf = await ac.decodeAudioData(ab);
+  const rate = 16000;
+  const frames = Math.ceil(buf.duration * rate);
+  const oac = new OfflineAudioContext(1, frames, rate);
+  const src = oac.createBufferSource();
+  src.buffer = buf; src.connect(oac.destination); src.start();
+  const out = await oac.startRendering();
+  ac.close();
+  log('audio '+out.duration.toFixed(1)+'s');
+  return {audio: out.getChannelData(0), duration: out.duration};
+}
+
+async function transcribe(audio, modelId, lang){
+  const { pipeline } = await loadTransformers();
+  stage('بنحمّل موديل التفريغ…');
+  let asr;
+  const cb = (p) => { if (p && p.status === 'progress' && p.total) prog(Math.min(30, 30*p.loaded/p.total)); };
+  try {
+    asr = await pipeline('automatic-speech-recognition', modelId, { dtype:'q8', device:'wasm', progress_callback: cb });
+  } catch (e) {
+    log('q8 failed: '+e.message);
+    asr = await pipeline('automatic-speech-recognition', modelId, { progress_callback: cb });
+  }
+  stage('بنسمع الكلام ونكتبه…');
+  const opts = { return_timestamps:true, chunk_length_s:30, stride_length_s:5, task:'transcribe' };
+  if (lang && lang !== 'auto') opts.language = lang;
+  const out = await asr(audio, opts);
+  try { log('chunks: '+JSON.stringify((out.chunks||[]).map(c=>[c.timestamp, (c.text||'').length]))); } catch(e){}
+  log('asr chunks: '+(out.chunks?out.chunks.length:0)+' lang:'+(out.language||'?')+' text: '+String(out.text||'').slice(0,90));
+  return out;
+}
+
+function toCues(chunks, duration, fullText){
+  let cues = [];
+  if ((!chunks || !chunks.length) && fullText) chunks = [{timestamp:[0,duration], text: fullText}];
+  if (chunks && chunks.length){
+    for (const c of chunks){
+      const t = c.timestamp || [];
+      const s = (t[0]==null?null:t[0]);
+      const e = (t[1]==null?null:t[1]);
+      const text = (c.text||'').trim();
+      if (!text) continue;
+      cues.push({start: s==null?0:s, end: e==null?Math.min(duration,(s==null?0:s)+3):e, text});
+    }
+  }
+  if (cues.length && duration > 10){
+    const span = cues[cues.length-1].end - cues[0].start;
+    const avg = span / cues.length;
+    if ((span < duration*0.55 || avg > 8) && (fullText || cues.length)){
+      const txt = cues.map(c=>c.text).join(' ').trim();
+      if (txt) cues = [{start:0, end:duration, text:txt}];
+    }
+  }
+  for (let i=0;i<cues.length;i++){
+    if (!(cues[i].end > cues[i].start)) cues[i].end = cues[i].start + 2.5;
+    if (i+1<cues.length && cues[i].end > cues[i+1].start) cues[i].end = Math.max(cues[i].start+0.6, cues[i+1].start-0.02);
+  }
+  return cues;
+}
+
+function stripArtifacts(t){
+  return (t||'').replace(/\[[^\]]*\]/g,' ').replace(/\([^)]*(music|applause|laughter|speaking)[^)]*\)/gi,' ').replace(/\s+/g,' ').trim();
+}
+
+function splitCue(start, end, text, maxDur, maxChars){
+  maxDur = maxDur || 4.5; maxChars = maxChars || 52;
+  text = stripArtifacts(text);
+  if (!text) return [];
+  const dur = Math.max(0.4, end-start);
+  if (dur <= maxDur && text.length <= maxChars) return [{start,end,text}];
+  const words = text.split(' ');
+  let n = Math.max(2, Math.ceil(dur/maxDur), Math.ceil(text.length/maxChars));
+  n = Math.min(n, words.length);
+  if (n <= 1) return [{start,end,text}];
+  const cum=[]; let acc=0;
+  for (const w of words){ acc += w.length+1; cum.push(acc); }
+  const total = cum[cum.length-1];
+  const punct = '،,.!?؛:。！？';
+  const cuts=[]; let prev=0;
+  for (let k=1;k<n;k++){
+    const want = total*k/n; let best=null;
+    for (let i=prev;i<words.length-1;i++){
+      let score = Math.abs(cum[i]-want);
+      if (punct.includes(words[i].slice(-1))) score -= 12;
+      if (!best || score < best[0]) best = [score,i];
+    }
+    if (!best) break;
+    let idx = best[1];
+    if (cuts.length && idx <= cuts[cuts.length-1]) idx = cuts[cuts.length-1]+1;
+    if (idx >= words.length-1) break;
+    cuts.push(idx);
+  }
+  const groups=[]; prev=0;
+  for (const c of cuts.concat([words.length-1])){ groups.push(words.slice(prev,c+1).join(' ')); prev=c+1; }
+  const lens = groups.map(g=>g.length+1); const tot = lens.reduce((a,b)=>a+b,0)||1;
+  const out=[]; let t=start;
+  for (let i=0;i<groups.length;i++){ const d = dur*lens[i]/tot; out.push({start:t,end:Math.min(end,t+d),text:groups[i]}); t+=d; }
+  out[out.length-1].end = end;
+  return out;
+}
+
+async function translate(text, srclang){
+  const pieces = [];
+  let rest = text;
+  while (rest.length > 440){
+    let cut = rest.lastIndexOf(' ', 440);
+    if (cut < 60) cut = 440;
+    pieces.push(rest.slice(0,cut)); rest = rest.slice(cut).trim();
+  }
+  if (rest) pieces.push(rest);
+  const out = [];
+  for (const p of pieces){
+    const url = 'https://api.mymemory.translated.net/get?q='+encodeURIComponent(p)+'&langpair='+encodeURIComponent(srclang+'|ar')+'&de='+encodeURIComponent('amenkght@gmail.com');
+    let got = null;
+    for (let a=0;a<3;a++){
+      try {
+        const r = await fetch(url);
+        const j = await r.json();
+        const t = j && j.responseData && j.responseData.translatedText;
+        if (t && !/QUERY LENGTH LIMIT|INVALID/i.test(t)) { got = t; break; }
+      } catch(e){ log('tr err '+e.message); }
+      await new Promise(r=>setTimeout(r,700));
+    }
+    out.push(got || p);
+    await new Promise(r=>setTimeout(r,120));
+  }
+  return out.join(' ');
+}
+
+function wrapLines(ctx, text, maxW){
+  const words = text.split(' ');
+  const lines = []; let cur = '';
+  for (const w of words){
+    const t = cur ? cur+' '+w : w;
+    if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; }
+    else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawCue(ctx, text, W, H){
+  const fs = Math.round(H * (H > W ? 0.042 : 0.055));
+  ctx.font = 'bold '+fs+'px "Noto Naskh Arabic","Noto Sans Arabic",system-ui,sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.direction = 'rtl';
+  const maxW = W * 0.88;
+  const lines = wrapLines(ctx, text, maxW).slice(0,3);
+  const lh = fs * 1.28;
+  const bottom = H * (H > W ? 0.13 : 0.07);
+  let y = H - bottom - (lines.length-1)*lh;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, Math.round(fs*0.16));
+  ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+  ctx.fillStyle = '#ffffff';
+  for (const line of lines){
+    ctx.strokeText(line, W/2, y, maxW);
+    ctx.fillText(line, W/2, y, maxW);
+    y += lh;
+  }
+}
+
+function makeRecorder(stream){
+  const list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  for (const m of list){
+    try {
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported(m)) continue;
+      const r = new MediaRecorder(stream, {mimeType:m, videoBitsPerSecond:6000000, audioBitsPerSecond:128000});
+      log('recorder mime: '+m);
+      return {rec:r, mime:m};
+    } catch(e){ log('mime fail '+m+' :: '+e.message); }
+  }
+  const r = new MediaRecorder(stream, {videoBitsPerSecond:6000000});
+  log('recorder mime: default');
+  return {rec:r, mime:''};
+}
+
+async function burn(file, cues, onProg){
+  const video = $('srcVideo');
+  video.src = URL.createObjectURL(file);
+  await new Promise((res, rej) => { video.onloadedmetadata = res; video.onerror = () => rej(new Error('الفيديو مش مقروء')); });
+  const W = video.videoWidth, H = video.videoHeight;
+  log('video '+W+'x'+H+' '+video.duration.toFixed(1)+'s');
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d', {alpha:false});
+  const canvasStream = canvas.captureStream(30);
+  const ac = new AudioContext();
+  const srcNode = ac.createMediaElementSource(video);
+  const dest = ac.createMediaStreamDestination();
+  srcNode.connect(dest);
+  srcNode.connect(ac.destination);
+  await ac.resume();
+  const stream = new MediaStream([].concat(canvasStream.getVideoTracks(), dest.stream.getAudioTracks()));
+  const {rec, mime} = makeRecorder(stream);
+  const parts = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+  rec.start(1000);
+  let raf = 0;
+  const draw = () => {
+    if (video.ended) return;
+    ctx.drawImage(video, 0, 0, W, H);
+    const t = video.currentTime;
+    for (const c of cues){ if (t >= c.start && t < c.end){ drawCue(ctx, c.text, W, H); break; } }
+    onProg(t / (video.duration||1));
+    raf = requestAnimationFrame(draw);
+  };
+  await video.play();
+  draw();
+  await new Promise(r => { video.onended = r; });
+  cancelAnimationFrame(raf);
+  rec.stop();
+  await stopped;
+  stream.getTracks().forEach(t => t.stop());
+  ac.close();
+  return {blob: new Blob(parts, {type: mime || 'video/webm'}), mime};
+}
+
+$('go').onclick = async () => {
+  if (!file || busy) return;
+  busy = true;
+  $('cardUpload').style.display='none';
+  $('cardWork').style.display='block';
+  $('err').textContent='';
+  try {
+    prog(2);
+    const {audio, duration} = await getAudio(file);
+    prog(30);
+    const out = await transcribe(audio, $('model').value, $('lang').value);
+    prog(55);
+    let cues = [];
+    for (const c of toCues(out.chunks || [], duration, out.text || '')){
+      cues = cues.concat(splitCue(c.start, c.end, c.text));
+    }
+    if (!cues.length) throw new Error('مفيش كلام مفهوم في الفيديو');
+    const picked = $('lang').value;
+    const detected = (picked !== 'auto') ? picked : 'Autodetect';
+    stage('بنترجم لعربي… (٠/'+cues.length+')');
+    for (let i=0;i<cues.length;i++){
+      cues[i].text = await translate(cues[i].text, detected === 'zh' ? 'zh-CN' : detected);
+      prog(55 + 25*(i+1)/cues.length);
+      stage('بنترجم لعربي… ('+(i+1)+'/'+cues.length+')');
+    }
+    stage('بنحرق الترجمة على الفيديو… سيب الشاشة مفتوحة');
+    prog(80);
+    const {blob, mime} = await burn(file, cues, (p) => prog(80 + 19*p));
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const url = URL.createObjectURL(blob);
+    $('cardWork').style.display='none';
+    $('cardDone').style.display='block';
+    $('vid').src = url;
+    $('dl').href = url;
+    $('dl').download = 'translated.'+ext;
+    $('doneMsg').textContent = 'خلص ✔ '+cues.length+' سطر ترجمة · '+(blob.size/1048576).toFixed(1)+' ميجا';
+    $('fmt').textContent = 'صيغة الملف: '+ext.toUpperCase()+(ext==='webm'?' — يوتيوب وفيسبوك بيقبلوها. لو محتاج MP4 قولي.':'');
+    prog(100);
+  } catch (e) {
+    log('FATAL '+e.message);
+    fail(e.message || String(e));
+  }
+  busy = false;
+};
+
+$('again').onclick = () => location.reload();
+</script>
+</body>
+</html>
