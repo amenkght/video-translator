@@ -319,7 +319,6 @@ async function burn(file, cues, onProg){
   const parts = [];
   rec.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
   const stopped = new Promise(r => rec.onstop = r);
-  rec.start(1000);
   let raf = 0;
   const draw = () => {
     if (video.ended) return;
@@ -329,7 +328,18 @@ async function burn(file, cues, onProg){
     onProg(t / (video.duration||1));
     raf = requestAnimationFrame(draw);
   };
-  await video.play();
+  try {
+    await video.play();
+  } catch (e) {
+    log('autoplay blocked: '+e.message);
+    stage('دوس الزرار اللي تحت عشان نبدأ التسجيل');
+    $('playBtn').style.display = 'block';
+    await new Promise(r => { $('playBtn').onclick = r; });
+    $('playBtn').style.display = 'none';
+    stage('بنحرق الترجمة على الفيديو… سيب الشاشة مفتوحة');
+    await video.play();
+  }
+  rec.start(1000);
   draw();
   await new Promise(r => { video.onended = r; });
   cancelAnimationFrame(raf);
